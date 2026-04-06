@@ -1,0 +1,1669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Daily Schedule</title>
+<!-- PWA -->
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#0f1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Schedule">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="Schedule">
+<meta name="msapplication-TileColor" content="#0f1117">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%230f1117'/%3E%3Crect x='120' y='126' width='200' height='28' rx='6' fill='%235BA4FC'/%3E%3Crect x='120' y='186' width='160' height='28' rx='6' fill='%23FF6B6B'/%3E%3Crect x='120' y='246' width='180' height='28' rx='6' fill='%232ED8A3'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f1117;--surface:#1a1d27;--surface2:#252836;--surface3:#2f3344;
+  --text:#ffffff;--text2:#8b8fa3;--text3:#5a5e72;
+  --coral:#FF6B6B;--sky:#5BA4FC;--mint:#2ED8A3;--amber:#FFB84D;
+  --lavender:#A78BFA;--rose:#F472B6;--teal:#14B8A6;--sand:#D4A574;
+  --danger:#ef4444;--nav-h:64px;--header-h:56px;
+}
+html,body{height:100%;overflow:hidden;background:#080a0e}
+body{font-family:'DM Sans',sans-serif;color:var(--text);-webkit-tap-highlight-color:transparent;display:flex;justify-content:center}
+
+.app{width:100%;max-width:430px;height:100%;background:var(--bg);position:relative;display:flex;flex-direction:column;overflow:hidden}
+
+.header{height:var(--header-h);padding:0 20px;display:flex;align-items:center;justify-content:space-between;background:var(--bg);z-index:10;flex-shrink:0;border-bottom:1px solid rgba(255,255,255,.04)}
+.header-title{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px}
+.header-subtitle{font-size:12px;color:var(--text2);font-weight:400}
+.header-nav{display:flex;gap:4px}
+.header-btn{width:36px;height:36px;border:none;background:var(--surface);border-radius:10px;color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.2s}
+.header-btn:active{background:var(--surface2);transform:scale(.92)}
+.header-btn svg{width:18px;height:18px}
+
+.views{flex:1;overflow:hidden;position:relative}
+.view{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;opacity:0;pointer-events:none;transition:opacity .25s ease}
+.view.active{opacity:1;pointer-events:auto}
+.view::-webkit-scrollbar{width:0}
+
+.daily-view{padding-bottom:20px}
+.timeline{position:relative;margin:0 12px 0 56px;min-height:calc(17*70px)}
+.hour-label{position:absolute;left:-48px;font-size:11px;color:var(--text3);font-weight:500;transform:translateY(-7px);width:40px;text-align:right}
+.hour-line{position:absolute;left:0;right:0;height:1px;background:rgba(255,255,255,.04)}
+.macro-band{position:absolute;left:-4px;right:-4px;border-radius:10px;border:1px solid rgba(255,255,255,.06);z-index:1;overflow:hidden;transition:opacity .3s}
+.macro-band-label{position:sticky;top:0;padding:5px 4px;font-size:11px;font-weight:600;color:rgba(255,255,255,.7);display:flex;align-items:center;gap:4px;z-index:6;pointer-events:none}
+.macro-band-label span{z-index:1}
+.macro-band-label svg{width:13px;height:13px}
+.micro-card{position:absolute;border-radius:8px;padding:8px 11px;color:#fff;cursor:pointer;z-index:5;box-shadow:0 2px 8px rgba(0,0,0,.3);transition:transform .15s,box-shadow .15s;overflow:hidden;min-height:28px;right:4px}
+.micro-card:active{transform:scale(.97);box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.micro-card-title{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.micro-card-time{font-size:10px;opacity:.85;margin-top:1px;font-weight:500}
+.micro-card-bell{position:absolute;top:7px;right:9px;opacity:.8}
+.micro-card-bell svg{width:12px;height:12px}
+.now-line{position:absolute;left:-8px;right:-8px;height:2px;background:var(--danger);z-index:20;transition:top .5s linear}
+.now-dot{position:absolute;left:-8px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--danger);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.5)}50%{box-shadow:0 0 0 6px rgba(239,68,68,0)}}
+
+.weekly-view{padding:12px 8px 20px}
+.week-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.week-day-header{text-align:center;font-size:11px;font-weight:600;color:var(--text3);padding:4px 0 8px;text-transform:uppercase}
+.week-day-header.today{color:var(--sky)}
+.week-day-col{background:var(--surface);border-radius:10px;height:420px;position:relative;overflow:hidden;cursor:pointer;transition:transform .15s}
+.week-day-col:active{transform:scale(.96)}
+.week-day-num{text-align:center;font-size:13px;font-weight:600;padding:8px 0 4px;position:relative;z-index:3}
+.week-day-num.today{color:var(--sky)}
+.week-day-num.today::after{content:'';position:absolute;bottom:2px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:var(--sky)}
+.week-macro{position:absolute;left:2px;right:2px;border-radius:4px;z-index:1}
+.week-dot{width:5px;height:5px;border-radius:50%;position:absolute;z-index:4}
+
+.settings-view{padding:20px}
+.settings-section{margin-bottom:24px}
+.settings-section h3{font-size:14px;font-weight:600;color:var(--text2);margin-bottom:12px;text-transform:uppercase;letter-spacing:.5px}
+.settings-item{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--surface);border-radius:12px;margin-bottom:8px}
+.settings-item-left{display:flex;align-items:center;gap:12px}
+.settings-item-left svg{width:20px;height:20px;color:var(--text2)}
+.settings-item label{font-size:14px;font-weight:500}
+.settings-item small{font-size:12px;color:var(--text3)}
+.toggle{width:44px;height:24px;border-radius:12px;background:var(--surface3);border:none;cursor:pointer;position:relative;transition:.3s}
+.toggle.on{background:var(--sky)}
+.toggle::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.3s}
+.toggle.on::after{left:23px}
+.settings-btn{width:100%;padding:14px;border:none;border-radius:12px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:.2s}
+.settings-btn:active{transform:scale(.97)}
+.settings-btn.danger{background:rgba(239,68,68,.12);color:var(--danger)}
+
+/* Language Selector */
+.lang-selector{display:flex;gap:6px}
+.lang-btn{padding:10px 16px;border:2px solid var(--surface3);border-radius:10px;background:none;color:var(--text2);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:.2s;display:flex;align-items:center;gap:8px}
+.lang-btn.active{border-color:var(--sky);background:rgba(91,164,252,.1);color:var(--sky)}
+.lang-flag{font-size:18px;line-height:1}
+
+.bottom-nav{height:var(--nav-h);display:flex;align-items:center;background:var(--surface);border-top:1px solid rgba(255,255,255,.05);flex-shrink:0;padding:0 8px;z-index:50}
+.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;cursor:pointer;border:none;background:none;color:var(--text3);font-family:inherit;font-size:10px;font-weight:500;transition:.2s}
+.nav-item.active{color:var(--sky)}
+.nav-item svg{width:22px;height:22px}
+.nav-add{width:48px;height:48px;border-radius:16px;background:linear-gradient(135deg,var(--sky),#3d7be6);border:none;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 15px rgba(91,164,252,.3);margin:-12px 4px 0;transition:.2s}
+.nav-add:active{transform:scale(.9)}
+.nav-add svg{width:26px;height:26px}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100;opacity:0;pointer-events:none;transition:opacity .25s;display:flex;align-items:flex-end;justify-content:center}
+.modal-overlay.open{opacity:1;pointer-events:auto}
+.modal-sheet{width:100%;max-width:430px;max-height:85vh;background:var(--surface);border-radius:20px 20px 0 0;transform:translateY(100%);transition:transform .35s cubic-bezier(.32,.72,0,1);overflow-y:auto;padding-bottom:env(safe-area-inset-bottom,20px)}
+.modal-overlay.open .modal-sheet{transform:translateY(0)}
+.modal-handle{width:36px;height:4px;border-radius:2px;background:var(--surface3);margin:10px auto 0}
+.modal-header{padding:16px 20px 12px;display:flex;align-items:center;justify-content:space-between}
+.modal-header h2{font-size:18px;font-weight:700}
+.modal-close{width:32px;height:32px;border:none;background:var(--surface2);border-radius:50%;color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.modal-close svg{width:18px;height:18px}
+.modal-body{padding:0 20px 20px}
+
+.form-group{margin-bottom:16px}
+.form-label{display:block;font-size:12px;font-weight:600;color:var(--text2);margin-bottom:6px;text-transform:uppercase;letter-spacing:.4px}
+.form-input,.form-select,.form-textarea{width:100%;padding:12px 14px;background:var(--surface2);border:1px solid rgba(255,255,255,.06);border-radius:10px;color:var(--text);font-family:inherit;font-size:14px;outline:none;transition:.2s}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--sky)}
+.form-textarea{resize:vertical;min-height:70px}
+.form-select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%238b8fa3' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+.form-select option{background:var(--surface2);color:var(--text)}
+
+.tab-toggle{display:flex;background:var(--surface2);border-radius:10px;padding:3px;margin-bottom:20px}
+.tab-toggle button{flex:1;padding:10px;border:none;border-radius:8px;font-family:inherit;font-size:13px;font-weight:600;color:var(--text2);background:none;cursor:pointer;transition:.2s}
+.tab-toggle button.active{background:var(--sky);color:#fff}
+
+.color-grid{display:flex;gap:8px;flex-wrap:wrap}
+.color-dot{width:36px;height:36px;border-radius:50%;cursor:pointer;border:3px solid transparent;transition:.2s}
+.color-dot.selected{border-color:#fff;transform:scale(1.1)}
+
+.icon-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+.icon-opt{width:100%;aspect-ratio:1;border-radius:10px;border:2px solid transparent;background:var(--surface2);color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.2s}
+.icon-opt.selected{border-color:var(--sky);color:var(--sky);background:rgba(91,164,252,.1)}
+.icon-opt svg{width:18px;height:18px}
+
+.day-chips{display:flex;gap:6px}
+.day-chip{width:38px;height:38px;border-radius:50%;border:2px solid var(--surface3);background:none;color:var(--text2);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:.2s}
+.day-chip.selected{border-color:var(--sky);background:rgba(91,164,252,.15);color:var(--sky)}
+
+.time-row{display:flex;gap:10px}
+.time-row .form-group{flex:1}
+
+.btn-primary{width:100%;padding:14px;border:none;border-radius:12px;background:var(--sky);color:#fff;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:.2s;margin-top:8px}
+.btn-primary:active{transform:scale(.97);opacity:.9}
+
+.detail-color-bar{height:4px;border-radius:2px;margin-bottom:12px}
+.detail-title{font-size:22px;font-weight:700;margin-bottom:4px}
+.detail-time{font-size:14px;color:var(--text2);font-weight:500;margin-bottom:16px;display:flex;align-items:center;gap:6px}
+.detail-time svg{width:16px;height:16px}
+.detail-notes{font-size:14px;color:var(--text2);line-height:1.6;padding:12px;background:var(--surface2);border-radius:10px;margin-bottom:16px}
+.detail-actions{display:flex;gap:10px}
+.detail-actions button{flex:1;padding:12px;border:none;border-radius:10px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:.2s}
+.detail-actions button:active{transform:scale(.97)}
+.btn-edit{background:var(--surface2);color:var(--text)}
+.btn-delete{background:rgba(239,68,68,.12);color:var(--danger)}
+
+.context-menu{position:fixed;background:var(--surface2);border-radius:12px;padding:4px;box-shadow:0 8px 30px rgba(0,0,0,.5);z-index:200;min-width:160px;opacity:0;pointer-events:none;transform:scale(.9);transition:.15s}
+.context-menu.open{opacity:1;pointer-events:auto;transform:scale(1)}
+.context-btn{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;border:none;background:none;color:var(--text);font-family:inherit;font-size:14px;cursor:pointer;border-radius:8px;transition:.15s}
+.context-btn:active{background:var(--surface3)}
+.context-btn svg{width:18px;height:18px}
+.context-btn.danger{color:var(--danger)}
+
+.confirm-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:300;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:.2s}
+.confirm-overlay.open{opacity:1;pointer-events:auto}
+.confirm-box{background:var(--surface);border-radius:16px;padding:24px;width:300px;text-align:center}
+.confirm-box h3{font-size:17px;font-weight:700;margin-bottom:8px}
+.confirm-box p{font-size:14px;color:var(--text2);margin-bottom:20px}
+.confirm-btns{display:flex;gap:10px}
+.confirm-btns button{flex:1;padding:12px;border:none;border-radius:10px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.confirm-cancel{background:var(--surface2);color:var(--text)}
+.confirm-delete{background:var(--danger);color:#fff}
+
+/* Conflict Modal */
+.conflict-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:310;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:.2s}
+.conflict-overlay.open{opacity:1;pointer-events:auto}
+.conflict-box{background:var(--surface);border-radius:16px;padding:24px;width:320px}
+.conflict-box h3{font-size:17px;font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.conflict-box h3 svg{width:20px;height:20px;color:var(--amber)}
+.conflict-box p{font-size:13px;color:var(--text2);margin-bottom:6px}
+.conflict-existing{padding:10px 12px;background:var(--surface2);border-radius:10px;margin-bottom:16px;border-left:3px solid var(--amber)}
+.conflict-existing .ce-title{font-size:14px;font-weight:600;margin-bottom:2px}
+.conflict-existing .ce-time{font-size:12px;color:var(--text2)}
+.conflict-btns{display:flex;flex-direction:column;gap:8px}
+.conflict-btns button{width:100%;padding:13px;border:none;border-radius:10px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:.2s}
+.conflict-btns button:active{transform:scale(.97)}
+.conflict-btns button svg{width:16px;height:16px}
+.btn-overwrite{background:var(--amber);color:#000}
+.btn-keepboth{background:var(--sky);color:#fff}
+.btn-goback{background:var(--surface2);color:var(--text)}
+
+.toast-container{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:500;display:flex;flex-direction:column;gap:8px;width:calc(100% - 32px);max-width:400px;pointer-events:none}
+.toast{padding:14px 16px;background:var(--surface2);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.4);display:flex;align-items:center;gap:10px;font-size:13px;font-weight:500;pointer-events:auto;animation:toastIn .35s ease;border-left:3px solid var(--sky)}
+.toast.out{animation:toastOut .3s ease forwards}
+.toast svg{width:18px;height:18px;flex-shrink:0}
+@keyframes toastIn{from{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes toastOut{to{opacity:0;transform:translateY(-20px)}}
+
+/* Recurring Toggle Row */
+.recurring-row{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--surface2);border-radius:10px;margin-bottom:16px}
+.recurring-row-left{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500}
+.recurring-row-left svg{width:18px;height:18px;color:var(--text2)}
+.recurring-badge{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;color:var(--sky);background:rgba(91,164,252,.12);padding:2px 7px;border-radius:6px;position:absolute;top:7px;right:9px}
+.recurring-badge svg{width:10px;height:10px}
+.micro-card-bell+.recurring-badge{right:28px}
+/* Macro band tap */
+.macro-band{cursor:pointer}
+.macro-band:active{opacity:.8}
+/* Per-day hours list */
+.day-hours-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.day-hour-row{display:flex;align-items:center;gap:8px;background:var(--surface2);border-radius:10px;padding:8px 12px}
+.day-hour-label{font-size:13px;font-weight:600;color:var(--text2);width:36px;flex-shrink:0}
+.day-hour-row input[type="time"]{flex:1;padding:8px 6px;background:var(--surface3);border:1px solid rgba(255,255,255,.06);border-radius:8px;color:var(--text);font-family:inherit;font-size:13px;outline:none}
+.day-hour-row input[type="time"]:focus{border-color:var(--sky)}
+.day-hour-sep{color:var(--text3);font-size:12px;flex-shrink:0}
+/* Month chips */
+.month-chips{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.month-chip{height:32px;border-radius:8px;border:2px solid var(--surface3);background:none;color:var(--text2);font-family:inherit;font-size:11px;font-weight:600;cursor:pointer;transition:.2s}
+.month-chip.selected{border-color:var(--sky);background:rgba(91,164,252,.15);color:var(--sky)}
+/* Multi-day badge */
+.multiday-badge{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;color:var(--amber);background:rgba(255,184,77,.12);padding:2px 7px;border-radius:6px;position:absolute;top:7px;right:9px}
+
+.empty-state{text-align:center;padding:60px 20px;color:var(--text3)}
+.empty-state svg{width:48px;height:48px;margin-bottom:12px;opacity:.4}
+.empty-state p{font-size:14px}
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <div class="header">
+    <div>
+      <div class="header-title" id="headerTitle"></div>
+      <div class="header-subtitle" id="headerSub"></div>
+    </div>
+    <div class="header-nav">
+      <button class="header-btn" onclick="nav(-1)"><i data-lucide="chevron-left"></i></button>
+      <button class="header-btn" onclick="nav(1)"><i data-lucide="chevron-right"></i></button>
+    </div>
+  </div>
+
+  <div class="views">
+    <div class="view daily-view active" id="dailyView"></div>
+    <div class="view weekly-view" id="weeklyView"></div>
+    <div class="view settings-view" id="settingsView"></div>
+  </div>
+
+  <nav class="bottom-nav" id="bottomNav"></nav>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-header">
+      <h2 id="modalTitle"></h2>
+      <button class="modal-close" onclick="closeAddModal()"><i data-lucide="x"></i></button>
+    </div>
+    <div class="modal-body" id="addModalBody"></div>
+  </div>
+</div>
+
+<!-- Detail Modal -->
+<div class="modal-overlay" id="detailModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-header">
+      <h2 id="detailModalTitle"></h2>
+      <button class="modal-close" onclick="closeDetailModal()"><i data-lucide="x"></i></button>
+    </div>
+    <div class="modal-body" id="detailBody"></div>
+  </div>
+</div>
+
+<!-- Context Menu -->
+<div class="context-menu" id="contextMenu">
+  <button class="context-btn" id="ctxEdit"><i data-lucide="pencil"></i><span id="ctxEditLabel"></span></button>
+  <button class="context-btn danger" id="ctxDelete"><i data-lucide="trash-2"></i><span id="ctxDeleteLabel"></span></button>
+</div>
+
+<!-- Confirm Dialog -->
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-box">
+    <h3 id="confirmTitle"></h3>
+    <p id="confirmMsg"></p>
+    <div class="confirm-btns">
+      <button class="confirm-cancel" id="confirmCancel" onclick="closeConfirm()"></button>
+      <button class="confirm-delete" id="confirmAction"></button>
+    </div>
+  </div>
+</div>
+
+<!-- Conflict Modal -->
+<div class="conflict-overlay" id="conflictOverlay">
+  <div class="conflict-box">
+    <h3 id="conflictTitle"><i data-lucide="alert-triangle"></i><span></span></h3>
+    <p id="conflictMsg"></p>
+    <div class="conflict-existing" id="conflictExisting"></div>
+    <div class="conflict-btns">
+      <button class="btn-overwrite" id="conflictOverwrite"><i data-lucide="replace"></i><span></span></button>
+      <button class="btn-keepboth" id="conflictKeepBoth"><i data-lucide="columns-2"></i><span></span></button>
+      <button class="btn-goback" id="conflictGoBack"><i data-lucide="arrow-left"></i><span></span></button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toasts"></div>
+
+<script>
+// ─── i18n ───
+const I18N = {
+  en: {
+    // Nav
+    navToday: 'Today', navWeek: 'Week', navSettings: 'Settings',
+    // Header
+    settings: 'Settings',
+    // Settings
+    secNotifications: 'Notifications', secLanguage: 'Language', secData: 'Data',
+    reminders: 'Reminders', remindersDesc: 'Get notified before events',
+    language: 'Language', clearAll: 'Clear All Data',
+    versionText: 'Daily Schedule v1.0',
+    builtWith: 'Built with care',
+    notifBlocked: 'Notifications blocked by browser',
+    // Add modal
+    addNew: 'Add New', editBlock: 'Edit Block', editEvent: 'Edit Event',
+    macroBlock: 'Block', microEvent: 'Event',
+    // Form labels
+    lblName: 'Name', lblColor: 'Color', lblIcon: 'Icon',
+    lblStart: 'Start', lblEnd: 'End', lblDays: 'Days',
+    lblParent: 'Parent Block', lblTitle: 'Title', lblDate: 'Date',
+    lblNotes: 'Notes', lblReminder: 'Reminder',
+    // Placeholders
+    phName: 'e.g. Morning Routine', phTitle: 'e.g. Team standup', phNotes: 'Optional notes...',
+    // Reminder options
+    remNone: 'None', remBefore: 'minutes before',
+    // Save buttons
+    saveBlock: 'Save Block', saveEvent: 'Save Event',
+    // Detail
+    eventDetails: 'Event Details', reminderLabel: 'Reminder',
+    minBefore: 'min before',
+    // Actions
+    edit: 'Edit', delete: 'Delete',
+    // Confirm
+    deleteQuestion: 'Delete?', deleteBlock: 'Delete Block?', deleteEvent: 'Delete Event?',
+    cannotUndo: 'This cannot be undone.',
+    blockDeleteMsg: 'This will also remove linked events.',
+    eventDeleteMsg: 'This event will be permanently removed.',
+    clearAllTitle: 'Clear All Data?',
+    clearAllMsg: 'All blocks and events will be permanently deleted.',
+    cancel: 'Cancel',
+    // Toasts
+    enterName: 'Please enter a name', selectDay: 'Select at least one day',
+    endAfterStart: 'End must be after start', blockUpdated: 'Block updated',
+    blockCreated: 'Block created', createBlockFirst: 'Create a macro block first',
+    enterTitle: 'Please enter a title', selectDate: 'Please select a date',
+    eventUpdated: 'Event updated', eventCreated: 'Event created',
+    eventDeleted: 'Event deleted', deleted: 'Deleted', allCleared: 'All data cleared',
+    // Empty
+    noEvents: 'No blocks or events for this day',
+    // Time
+    am: 'AM', pm: 'PM',
+    // Day labels
+    dayLabels: ['M','T','W','T','F','S','S'],
+    dayLabelsShort: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+    // Locale
+    locale: 'en-US',
+    // Duration
+    durH: 'h', durMin: 'min',
+    // Notification
+    scheduleReminder: 'Schedule Reminder', startsIn: 'starts in',
+    // Recurring
+    recurring: 'Recurring', recurringDesc: 'Repeats on selected days',
+    recurringDays: 'Repeat on', singleEvent: 'Single event',
+    recurringEvent: 'Recurring event', eventsGenerated: 'Recurring event saved',
+    editRecurring: 'This is a recurring event',
+    // Block overlap / Event conflict
+    blockOverlap: 'A block already exists in that time range on shared days',
+    eventConflict: 'Time Conflict', eventConflictMsg: 'An existing event overlaps with this time:',
+    overwrite: 'Overwrite', keepBoth: 'Keep Both', goBack: 'Go Back',
+    eventRestored: 'Recurring event restored',
+    // Months
+    months: 'Months',
+    monthLabels: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+    // Multi-day
+    multiDay: 'Multi-day', multiDayDesc: 'Spans multiple days',
+    lblStartDate: 'Start date', lblEndDate: 'End date', multiDayRange: 'Date range',
+    // Custom hours
+    customHours: 'Custom hours per day', customHoursDesc: 'Different schedule for each day',
+    defaultTime: 'Default time',
+    // Block detail
+    blockDetails: 'Block Details', blockTime: 'Time range',
+    activeDays: 'Active days', scheduleByDay: 'Schedule by day',
+    // No blocks
+    noBlocksYet: 'No blocks yet',
+    // Sample
+    sampleMorning: 'Morning Routine', sampleWork: 'Work', sampleExercise: 'Exercise',
+    sampleMeditate: 'Meditate', sampleBreakfast: 'Breakfast & Coffee',
+    sampleStandup: 'Team Standup', sampleFocus: 'Deep Focus Work', sampleGym: 'Gym - Legs Day',
+    sampleMeditateNotes: '10 min guided session', sampleStandupNotes: 'Daily sync with engineering',
+    sampleFocusNotes: 'Feature implementation sprint', sampleGymNotes: 'Squats, lunges, leg press',
+  },
+  es: {
+    navToday: 'Hoy', navWeek: 'Semana', navSettings: 'Ajustes',
+    settings: 'Ajustes',
+    secNotifications: 'Notificaciones', secLanguage: 'Idioma', secData: 'Datos',
+    reminders: 'Recordatorios', remindersDesc: 'Recibir avisos antes de eventos',
+    language: 'Idioma', clearAll: 'Borrar Todos los Datos',
+    versionText: 'Agenda Diaria v1.0',
+    builtWith: 'Hecho con cuidado',
+    notifBlocked: 'Notificaciones bloqueadas por el navegador',
+    addNew: 'Agregar', editBlock: 'Editar Bloque', editEvent: 'Editar Evento',
+    macroBlock: 'Bloque', microEvent: 'Evento',
+    lblName: 'Nombre', lblColor: 'Color', lblIcon: 'Icono',
+    lblStart: 'Inicio', lblEnd: 'Fin', lblDays: 'Dias',
+    lblParent: 'Bloque Padre', lblTitle: 'Titulo', lblDate: 'Fecha',
+    lblNotes: 'Notas', lblReminder: 'Recordatorio',
+    phName: 'ej. Rutina Matutina', phTitle: 'ej. Reunion de equipo', phNotes: 'Notas opcionales...',
+    remNone: 'Ninguno', remBefore: 'minutos antes',
+    saveBlock: 'Guardar Bloque', saveEvent: 'Guardar Evento',
+    eventDetails: 'Detalles del Evento', reminderLabel: 'Recordatorio',
+    minBefore: 'min antes',
+    edit: 'Editar', delete: 'Eliminar',
+    deleteQuestion: 'Eliminar?', deleteBlock: 'Eliminar Bloque?', deleteEvent: 'Eliminar Evento?',
+    cannotUndo: 'Esta accion no se puede deshacer.',
+    blockDeleteMsg: 'Tambien se eliminaran los eventos vinculados.',
+    eventDeleteMsg: 'Este evento se eliminara permanentemente.',
+    clearAllTitle: 'Borrar Todo?',
+    clearAllMsg: 'Todos los bloques y eventos se eliminaran permanentemente.',
+    cancel: 'Cancelar',
+    enterName: 'Ingresa un nombre', selectDay: 'Selecciona al menos un dia',
+    endAfterStart: 'El fin debe ser despues del inicio', blockUpdated: 'Bloque actualizado',
+    blockCreated: 'Bloque creado', createBlockFirst: 'Primero crea un bloque macro',
+    enterTitle: 'Ingresa un titulo', selectDate: 'Selecciona una fecha',
+    eventUpdated: 'Evento actualizado', eventCreated: 'Evento creado',
+    eventDeleted: 'Evento eliminado', deleted: 'Eliminado', allCleared: 'Todos los datos borrados',
+    noEvents: 'No hay bloques ni eventos para este dia',
+    am: 'AM', pm: 'PM',
+    dayLabels: ['L','M','M','J','V','S','D'],
+    dayLabelsShort: ['Lun','Mar','Mie','Jue','Vie','Sab','Dom'],
+    locale: 'es-ES',
+    durH: 'h', durMin: 'min',
+    scheduleReminder: 'Recordatorio', startsIn: 'comienza en',
+    recurring: 'Repetitivo', recurringDesc: 'Se repite en los dias seleccionados',
+    recurringDays: 'Repetir en', singleEvent: 'Evento unico',
+    recurringEvent: 'Evento repetitivo', eventsGenerated: 'Evento repetitivo guardado',
+    editRecurring: 'Este es un evento repetitivo',
+    blockOverlap: 'Ya existe un bloque en ese rango horario en dias compartidos',
+    eventConflict: 'Conflicto de Horario', eventConflictMsg: 'Un evento existente se superpone con este horario:',
+    overwrite: 'Reemplazar', keepBoth: 'Mantener Ambos', goBack: 'Regresar',
+    eventRestored: 'Evento repetitivo restaurado',
+    months: 'Meses',
+    monthLabels: ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'],
+    multiDay: 'Varios dias', multiDayDesc: 'Abarca varios dias',
+    lblStartDate: 'Fecha inicio', lblEndDate: 'Fecha fin', multiDayRange: 'Rango de fechas',
+    customHours: 'Horario por dia', customHoursDesc: 'Horario diferente para cada dia',
+    defaultTime: 'Horario base',
+    blockDetails: 'Detalles del Bloque', blockTime: 'Rango horario',
+    activeDays: 'Dias activos', scheduleByDay: 'Horario por dia',
+    noBlocksYet: 'Sin bloques aun',
+    sampleMorning: 'Rutina Matutina', sampleWork: 'Trabajo', sampleExercise: 'Ejercicio',
+    sampleMeditate: 'Meditar', sampleBreakfast: 'Desayuno y Cafe',
+    sampleStandup: 'Reunion de Equipo', sampleFocus: 'Trabajo Profundo', sampleGym: 'Gimnasio - Piernas',
+    sampleMeditateNotes: 'Sesion guiada 10 min', sampleStandupNotes: 'Sync diario con ingenieria',
+    sampleFocusNotes: 'Sprint de implementacion', sampleGymNotes: 'Sentadillas, zancadas, prensa',
+  }
+};
+
+let lang = localStorage.getItem('schedule_lang') || 'en';
+function t(key) { return I18N[lang][key] || I18N.en[key] || key; }
+function setLang(l) {
+  lang = l;
+  localStorage.setItem('schedule_lang', l);
+  document.documentElement.lang = l === 'es' ? 'es' : 'en';
+  renderAll();
+}
+
+// ─── Constants ───
+const COLORS = [
+  {name:'Coral',value:'#FF6B6B'},{name:'Sky Blue',value:'#5BA4FC'},
+  {name:'Mint',value:'#2ED8A3'},{name:'Amber',value:'#FFB84D'},
+  {name:'Lavender',value:'#A78BFA'},{name:'Rose',value:'#F472B6'},
+  {name:'Teal',value:'#14B8A6'},{name:'Sand',value:'#D4A574'}
+];
+const ICONS = ['sun','moon','briefcase','dumbbell','book-open','coffee','utensils','heart','music','car','home','star','clock','zap','smile','graduation-cap'];
+const DAYS = ['mon','tue','wed','thu','fri','sat','sun'];
+const HOUR_START = 6, HOUR_END = 23, PX_PER_HOUR = 70;
+const STORAGE_KEY = 'schedule_data';
+
+// ─── State ───
+let state = { macroBlocks: [], microEvents: [] };
+let currentView = 'daily';
+let selectedDate = new Date();
+let weekStart = getWeekStart(new Date());
+let editingId = null;
+let editingType = null;
+let addTab = 'macro';
+let selectedColor = COLORS[0].value;
+let selectedIcon = ICONS[0];
+let selectedDays = [...DAYS];
+let isRecurring = false;
+let recurringDaysSelected = [];
+let selectedMonths = [1,2,3,4,5,6,7,8,9,10,11,12];
+let isMultiDay = false;
+let useCustomHours = false;
+let customHoursMap = {};
+let notificationsEnabled = false;
+let firedReminders = new Set();
+
+// ─── Sample Data ───
+function getDefaultData() {
+  return {
+    macroBlocks: [
+      { id: uid(), name: t('sampleMorning'), color: '#FF6B6B', icon: 'sun', startHour: 6, endHour: 9, days: ['mon','tue','wed','thu','fri','sat','sun'] },
+      { id: uid(), name: t('sampleWork'), color: '#5BA4FC', icon: 'briefcase', startHour: 9, endHour: 17, days: ['mon','tue','wed','thu','fri'], dayOverrides: { fri: { startHour: 9, endHour: 14 } } },
+      { id: uid(), name: t('sampleExercise'), color: '#2ED8A3', icon: 'dumbbell', startHour: 17, endHour: 19, days: ['mon','wed','fri'] }
+    ],
+    microEvents: []
+  };
+}
+
+function initSampleEvents() {
+  const today = fmtDate(new Date());
+  const mb = state.macroBlocks;
+  if (mb.length >= 3 && state.microEvents.length === 0) {
+    state.microEvents = [
+      { id: uid(), macroBlockId: mb[0].id, title: t('sampleMeditate'), date: '', startTime: '06:30', endTime: '06:45', notes: t('sampleMeditateNotes'), reminder: '5', recurring: true, days: ['mon','tue','wed','thu','fri','sat','sun'] },
+      { id: uid(), macroBlockId: mb[0].id, title: t('sampleBreakfast'), date: '', startTime: '07:15', endTime: '07:45', notes: '', reminder: '', recurring: true, days: ['mon','tue','wed','thu','fri','sat','sun'] },
+      { id: uid(), macroBlockId: mb[1].id, title: t('sampleStandup'), date: '', startTime: '09:30', endTime: '10:00', notes: t('sampleStandupNotes'), reminder: '5', recurring: true, days: ['mon','tue','wed','thu','fri'] },
+      { id: uid(), macroBlockId: mb[1].id, title: t('sampleFocus'), date: today, startTime: '10:30', endTime: '12:30', notes: t('sampleFocusNotes'), reminder: '10', recurring: false, days: [] },
+      { id: uid(), macroBlockId: mb[2].id, title: t('sampleGym'), date: '', startTime: '17:30', endTime: '18:30', notes: t('sampleGymNotes'), reminder: '15', recurring: true, days: ['mon','wed','fri'] }
+    ];
+    save();
+  }
+}
+
+// ─── Utilities ───
+function uid() { return Math.random().toString(36).substr(2, 9); }
+function fmtDate(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function parseDate(s) { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); }
+function dayKey(d) { return DAYS[(d.getDay() + 6) % 7]; }
+function fmtTime12(time) {
+  let [h,m] = time.split(':').map(Number);
+  const ap = h >= 12 ? t('pm') : t('am');
+  h = h % 12 || 12;
+  return h + ':' + String(m).padStart(2,'0') + ' ' + ap;
+}
+function timeToMin(time) { const [h,m] = time.split(':').map(Number); return h * 60 + m; }
+function getWeekStart(d) { const r = new Date(d); const day = (r.getDay() + 6) % 7; r.setDate(r.getDate() - day); r.setHours(0,0,0,0); return r; }
+function sameDay(a,b) { return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate(); }
+function isToday(d) { return sameDay(d, new Date()); }
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function load() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) { try { state = JSON.parse(raw); } catch(e) { state = getDefaultData(); } }
+  else { state = getDefaultData(); }
+  initSampleEvents();
+}
+
+function iconsRefresh() { try { lucide.createIcons(); } catch(e) {} }
+function getMacro(id) { return state.macroBlocks.find(b => b.id === id); }
+function macrosForDay(dk) { return state.macroBlocks.filter(b => b.days.includes(dk)); }
+function getMacroHours(b, dk) {
+  if (b.dayOverrides && b.dayOverrides[dk]) return b.dayOverrides[dk];
+  return { startHour: b.startHour, endHour: b.endHour };
+}
+function eventsForDate(d) {
+  const ds = fmtDate(d);
+  const dk = dayKey(d);
+  const mo = d.getMonth() + 1;
+  return state.microEvents.filter(e => {
+    if (e.multiDay && e.startDate && e.endDate) {
+      return ds >= e.startDate && ds <= e.endDate;
+    }
+    if (e.recurring && e.days && e.days.length) {
+      if (!e.days.includes(dk)) return false;
+      if (e.excludeDates && e.excludeDates.includes(ds)) return false;
+      if (e.months && e.months.length && e.months.length < 12 && !e.months.includes(mo)) return false;
+      return true;
+    }
+    return e.date === ds;
+  });
+}
+function hexToRgba(hex, a) {
+  const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+// ─── Bottom Nav ───
+function renderBottomNav() {
+  document.getElementById('bottomNav').innerHTML = `
+    <button class="nav-item${currentView==='daily'?' active':''}" data-view="daily" onclick="switchView('daily')"><i data-lucide="calendar-days"></i>${t('navToday')}</button>
+    <button class="nav-item${currentView==='weekly'?' active':''}" data-view="weekly" onclick="switchView('weekly')"><i data-lucide="columns-3"></i>${t('navWeek')}</button>
+    <button class="nav-add" onclick="openAddModal()"><i data-lucide="plus"></i></button>
+    <button class="nav-item${currentView==='settings'?' active':''}" data-view="settings" onclick="switchView('settings')"><i data-lucide="settings"></i>${t('navSettings')}</button>
+    <button class="nav-item" style="visibility:hidden;width:0;flex:0"></button>`;
+}
+
+// ─── Header ───
+function renderHeader() {
+  const title = document.getElementById('headerTitle');
+  const sub = document.getElementById('headerSub');
+  const loc = t('locale');
+  if (currentView === 'daily') {
+    title.textContent = selectedDate.toLocaleDateString(loc, { month:'long', day:'numeric' });
+    sub.textContent = selectedDate.toLocaleDateString(loc, { weekday:'long', year:'numeric' });
+  } else if (currentView === 'weekly') {
+    const end = new Date(weekStart); end.setDate(end.getDate() + 6);
+    title.textContent = weekStart.toLocaleDateString(loc,{month:'short',day:'numeric'}) + ' – ' + end.toLocaleDateString(loc,{month:'short',day:'numeric'});
+    sub.textContent = weekStart.getFullYear();
+  } else {
+    title.textContent = t('settings');
+    sub.textContent = '';
+  }
+}
+
+// ─── Settings View ───
+function renderSettings() {
+  document.getElementById('settingsView').innerHTML = `
+    <div class="settings-section">
+      <h3>${t('secLanguage')}</h3>
+      <div class="settings-item">
+        <div class="settings-item-left"><i data-lucide="globe"></i><div><label>${t('language')}</label></div></div>
+        <div class="lang-selector">
+          <button class="lang-btn${lang==='en'?' active':''}" onclick="setLang('en')"><span class="lang-flag">EN</span>English</button>
+          <button class="lang-btn${lang==='es'?' active':''}" onclick="setLang('es')"><span class="lang-flag">ES</span>Espanol</button>
+        </div>
+      </div>
+    </div>
+    <div class="settings-section">
+      <h3>${t('secNotifications')}</h3>
+      <div class="settings-item">
+        <div class="settings-item-left"><i data-lucide="bell"></i><div><label>${t('reminders')}</label><br><small>${t('remindersDesc')}</small></div></div>
+        <button class="toggle${notificationsEnabled?' on':''}" id="notifToggle" onclick="toggleNotifications()"></button>
+      </div>
+    </div>
+    <div class="settings-section">
+      <h3>${t('secData')}</h3>
+      <button class="settings-btn danger" onclick="confirmClearAll()"><i data-lucide="trash-2" style="width:16px;height:16px;vertical-align:-3px;margin-right:6px"></i>${t('clearAll')}</button>
+    </div>
+    <div class="settings-section" style="margin-top:40px;text-align:center">
+      <p style="color:var(--text3);font-size:12px">${t('versionText')}<br>${t('builtWith')}</p>
+    </div>`;
+}
+
+// ─── Daily View ───
+function renderDaily() {
+  const container = document.getElementById('dailyView');
+  const dk = dayKey(selectedDate);
+  const macros = macrosForDay(dk);
+  const events = eventsForDate(selectedDate);
+  const totalH = (HOUR_END - HOUR_START) * PX_PER_HOUR;
+
+  let html = '<div class="timeline" style="height:' + totalH + 'px">';
+
+  for (let h = HOUR_START; h <= HOUR_END; h++) {
+    const top = (h - HOUR_START) * PX_PER_HOUR;
+    const lbl = (h % 12 || 12) + (h < 12 ? 'am' : 'pm');
+    html += `<div class="hour-label" style="top:${top}px">${lbl}</div>`;
+    html += `<div class="hour-line" style="top:${top}px"></div>`;
+  }
+
+  macros.forEach(b => {
+    const hrs = getMacroHours(b, dk);
+    const top = (hrs.startHour - HOUR_START) * PX_PER_HOUR;
+    const h = (hrs.endHour - hrs.startHour) * PX_PER_HOUR;
+    html += `<div class="macro-band" style="top:${top}px;height:${h}px;background:${hexToRgba(b.color,.15)}" data-type="macro" data-id="${b.id}" onclick="showBlockDetail('${b.id}')">`;
+    html += `<div class="macro-band-label"><i data-lucide="${b.icon}"></i>${esc(b.name)}</div></div>`;
+  });
+
+  const sorted = [...events].sort((a,b) => timeToMin(a.startTime) - timeToMin(b.startTime));
+  const columns = [];
+  sorted.forEach(ev => {
+    let placed = false;
+    for (let c = 0; c < columns.length; c++) {
+      if (timeToMin(ev.startTime) >= timeToMin(columns[c][columns[c].length-1].endTime)) { columns[c].push(ev); placed = true; break; }
+    }
+    if (!placed) columns.push([ev]);
+  });
+  const colCount = columns.length || 1;
+  const colMap = {};
+  columns.forEach((col, ci) => col.forEach(ev => { colMap[ev.id] = ci; }));
+
+  sorted.forEach(ev => {
+    const macro = getMacro(ev.macroBlockId);
+    const color = macro ? macro.color : '#5BA4FC';
+    const startMin = timeToMin(ev.startTime), endMin = timeToMin(ev.endTime);
+    const top = ((startMin / 60) - HOUR_START) * PX_PER_HOUR;
+    const h = Math.max(((endMin - startMin) / 60) * PX_PER_HOUR, 28);
+    const ci = colMap[ev.id] || 0;
+    const availW = 100 - 4;
+    const w = (availW / colCount) - 2, left = 4 + ci * (availW / colCount) + 1;
+    html += `<div class="micro-card" style="top:${top}px;height:${h}px;background:${color};left:${left}%;width:${w}%" data-type="micro" data-id="${ev.id}" onclick="event.stopPropagation();showDetail('${ev.id}')">`;
+    html += `<div class="micro-card-title">${esc(ev.title)}</div>`;
+    if (h > 32) html += `<div class="micro-card-time">${fmtTime12(ev.startTime)} – ${fmtTime12(ev.endTime)}</div>`;
+    // Badges: pick the right one(s)
+    const hasBell = !!ev.reminder;
+    const hasRepeat = !!ev.recurring;
+    const hasMulti = !!ev.multiDay;
+    if (hasBell && (hasRepeat || hasMulti)) html += '<div class="micro-card-bell" style="right:28px"><i data-lucide="bell"></i></div>';
+    else if (hasBell) html += '<div class="micro-card-bell"><i data-lucide="bell"></i></div>';
+    if (hasRepeat) html += '<div class="recurring-badge"><i data-lucide="repeat"></i></div>';
+    if (hasMulti) html += '<div class="multiday-badge"><i data-lucide="calendar-range"></i></div>';
+    html += '</div>';
+  });
+
+  if (isToday(selectedDate)) {
+    const now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
+    const top = ((mins / 60) - HOUR_START) * PX_PER_HOUR;
+    if (top >= 0 && top <= totalH) html += `<div class="now-line" id="nowLine" style="top:${top}px"><div class="now-dot"></div></div>`;
+  }
+
+  html += '</div>';
+
+  if (macros.length === 0 && events.length === 0) {
+    html = `<div class="empty-state"><i data-lucide="calendar-x"></i><p>${t('noEvents')}</p></div>`;
+  }
+
+  container.innerHTML = html;
+  iconsRefresh();
+  setupLongPress(container);
+
+  if (isToday(selectedDate)) {
+    const now = new Date();
+    container.scrollTop = Math.max(0, ((now.getHours()*60+now.getMinutes())/60 - HOUR_START)*PX_PER_HOUR - 120);
+  } else if (sorted.length) {
+    container.scrollTop = Math.max(0, ((timeToMin(sorted[0].startTime)/60) - HOUR_START)*PX_PER_HOUR - 40);
+  }
+}
+
+// ─── Weekly View ───
+function renderWeekly() {
+  const container = document.getElementById('weeklyView');
+  const dayL = t('dayLabels');
+  let html = '<div class="week-grid">';
+
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(weekStart); d.setDate(d.getDate() + i);
+    html += `<div class="week-day-header${isToday(d)?' today':''}">${dayL[i]}</div>`;
+  }
+
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(weekStart); d.setDate(d.getDate() + i);
+    const macros = macrosForDay(DAYS[i]);
+    const events = eventsForDate(d);
+    const hourPx = 420 / (HOUR_END - HOUR_START);
+
+    html += `<div class="week-day-col" onclick="jumpToDay('${fmtDate(d)}')">`;
+    html += `<div class="week-day-num${isToday(d)?' today':''}">${d.getDate()}</div>`;
+
+    macros.forEach(b => {
+      const hrs = getMacroHours(b, DAYS[i]);
+      html += `<div class="week-macro" style="top:${(hrs.startHour-HOUR_START)*hourPx+28}px;height:${(hrs.endHour-hrs.startHour)*hourPx}px;background:${hexToRgba(b.color,.2)}"></div>`;
+    });
+    events.forEach((ev, ei) => {
+      const macro = getMacro(ev.macroBlockId);
+      html += `<div class="week-dot" style="top:${((timeToMin(ev.startTime)/60)-HOUR_START)*hourPx+28}px;left:${4+(ei%3)*10}px;background:${macro?macro.color:'#5BA4FC'}"></div>`;
+    });
+    html += '</div>';
+  }
+
+  html += '</div>';
+  container.innerHTML = html;
+}
+
+function jumpToDay(ds) { selectedDate = parseDate(ds); switchView('daily'); }
+
+// ─── View Switching ───
+function switchView(view) {
+  currentView = view;
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  if (view === 'daily') { document.getElementById('dailyView').classList.add('active'); renderDaily(); }
+  else if (view === 'weekly') { document.getElementById('weeklyView').classList.add('active'); renderWeekly(); }
+  else { document.getElementById('settingsView').classList.add('active'); renderSettings(); }
+  renderHeader(); renderBottomNav(); iconsRefresh();
+}
+
+function nav(dir) {
+  if (currentView === 'daily') { selectedDate = new Date(selectedDate.setDate(selectedDate.getDate() + dir)); renderDaily(); }
+  else if (currentView === 'weekly') { weekStart = new Date(weekStart.setDate(weekStart.getDate() + dir * 7)); renderWeekly(); }
+  renderHeader();
+}
+
+// ─── Add Modal ───
+function renderAddModalBody() {
+  const dayL = t('dayLabels');
+  return `
+    <div class="tab-toggle" id="addTabs">
+      <button class="${addTab==='macro'?'active':''}" onclick="setAddTab('macro')">${t('macroBlock')}</button>
+      <button class="${addTab==='micro'?'active':''}" onclick="setAddTab('micro')">${t('microEvent')}</button>
+    </div>
+    <div id="macroForm" style="display:${addTab==='macro'?'block':'none'}">
+      <div class="form-group"><label class="form-label">${t('lblName')}</label><input class="form-input" id="mName" placeholder="${t('phName')}" maxlength="30"></div>
+      <div class="form-group"><label class="form-label">${t('lblColor')}</label><div class="color-grid" id="mColorPicker"></div></div>
+      <div class="form-group"><label class="form-label">${t('lblIcon')}</label><div class="icon-grid" id="mIconPicker"></div></div>
+      <div class="form-group"><label class="form-label">${t('lblDays')}</label><div class="day-chips" id="mDays"></div></div>
+      <div id="mDefaultTimeWrap" style="display:${useCustomHours?'none':'block'}">
+        <div class="form-group"><label class="form-label">${t('defaultTime')}</label></div>
+        <div class="time-row">
+          <div class="form-group"><label class="form-label">${t('lblStart')}</label><input type="time" class="form-input" id="mStart" value="06:00"></div>
+          <div class="form-group"><label class="form-label">${t('lblEnd')}</label><input type="time" class="form-input" id="mEnd" value="09:00"></div>
+        </div>
+      </div>
+      <div class="recurring-row" style="margin-top:4px">
+        <div class="recurring-row-left"><i data-lucide="clock"></i>${t('customHours')}</div>
+        <button class="toggle${useCustomHours?' on':''}" id="customHoursToggle" onclick="toggleCustomHours()"></button>
+      </div>
+      <div id="mCustomHoursWrap" style="display:${useCustomHours?'block':'none'}">
+        <div class="day-hours-list" id="mDayHoursList"></div>
+      </div>
+      <button class="btn-primary" onclick="saveMacro()">${t('saveBlock')}</button>
+    </div>
+    <div id="microForm" style="display:${addTab==='micro'?'block':'none'}">
+      <div class="form-group"><label class="form-label">${t('lblParent')}</label><select class="form-select" id="eParent"></select></div>
+      <div class="form-group"><label class="form-label">${t('lblTitle')}</label><input class="form-input" id="eTitle" placeholder="${t('phTitle')}" maxlength="40"></div>
+      <div class="recurring-row">
+        <div class="recurring-row-left"><i data-lucide="repeat"></i>${t('recurring')}</div>
+        <button class="toggle${isRecurring?' on':''}" id="recurToggle" onclick="toggleRecurring()"></button>
+      </div>
+      <div class="recurring-row" style="margin-top:4px">
+        <div class="recurring-row-left"><i data-lucide="calendar-range"></i>${t('multiDay')}</div>
+        <button class="toggle${isMultiDay?' on':''}" id="multiDayToggle" onclick="toggleMultiDay()"></button>
+      </div>
+      <div id="eDateWrap" style="display:${isRecurring||isMultiDay?'none':'block'}">
+        <div class="form-group"><label class="form-label">${t('lblDate')}</label><input type="date" class="form-input" id="eDate"></div>
+      </div>
+      <div id="eMultiDayWrap" style="display:${isMultiDay?'block':'none'}">
+        <div class="form-group"><label class="form-label">${t('multiDayRange')}</label></div>
+        <div class="time-row">
+          <div class="form-group"><label class="form-label">${t('lblStartDate')}</label><input type="date" class="form-input" id="eStartDate"></div>
+          <div class="form-group"><label class="form-label">${t('lblEndDate')}</label><input type="date" class="form-input" id="eEndDate"></div>
+        </div>
+      </div>
+      <div id="eRecurDaysWrap" style="display:${isRecurring?'block':'none'}">
+        <div class="form-group"><label class="form-label">${t('recurringDays')}</label><div class="day-chips" id="eRecurDays"></div></div>
+      </div>
+      <div id="eMonthsWrap" style="display:${isRecurring?'block':'none'}">
+        <div class="form-group"><label class="form-label">${t('months')}</label><div class="month-chips" id="eMonthChips"></div></div>
+      </div>
+      <div class="time-row">
+        <div class="form-group"><label class="form-label">${t('lblStart')}</label><input type="time" class="form-input" id="eStart"></div>
+        <div class="form-group"><label class="form-label">${t('lblEnd')}</label><input type="time" class="form-input" id="eEnd"></div>
+      </div>
+      <div class="form-group"><label class="form-label">${t('lblNotes')}</label><textarea class="form-textarea" id="eNotes" placeholder="${t('phNotes')}"></textarea></div>
+      <div class="form-group"><label class="form-label">${t('lblReminder')}</label>
+        <select class="form-select" id="eReminder">
+          <option value="">${t('remNone')}</option>
+          <option value="5">5 ${t('remBefore')}</option>
+          <option value="10">10 ${t('remBefore')}</option>
+          <option value="15">15 ${t('remBefore')}</option>
+          <option value="30">30 ${t('remBefore')}</option>
+        </select>
+      </div>
+      <button class="btn-primary" onclick="saveMicro()">${t('saveEvent')}</button>
+    </div>`;
+}
+
+function openAddModal(type, id) {
+  editingId = id || null;
+  editingType = type || null;
+  addTab = editingType || 'macro';
+
+  // Pre-set state before rendering so template reflects it
+  if (editingId && editingType === 'micro') {
+    const ev = state.microEvents.find(e => e.id === editingId);
+    if (ev) {
+      isRecurring = !!ev.recurring; recurringDaysSelected = ev.days ? [...ev.days] : [];
+      isMultiDay = !!ev.multiDay;
+      selectedMonths = (ev.months && ev.months.length) ? [...ev.months] : [1,2,3,4,5,6,7,8,9,10,11,12];
+    }
+    useCustomHours = false; customHoursMap = {};
+  } else if (editingId && editingType === 'macro') {
+    const bl = state.macroBlocks.find(b => b.id === editingId);
+    useCustomHours = !!(bl && bl.dayOverrides && Object.keys(bl.dayOverrides).length);
+    customHoursMap = {};
+    isRecurring = false; recurringDaysSelected = []; isMultiDay = false;
+    selectedMonths = [1,2,3,4,5,6,7,8,9,10,11,12];
+  } else {
+    isRecurring = false; recurringDaysSelected = []; isMultiDay = false;
+    selectedMonths = [1,2,3,4,5,6,7,8,9,10,11,12];
+    useCustomHours = false; customHoursMap = {};
+  }
+
+  const body = document.getElementById('addModalBody');
+  body.innerHTML = renderAddModalBody();
+
+  const title = document.getElementById('modalTitle');
+  if (editingId) {
+    title.textContent = editingType === 'macro' ? t('editBlock') : t('editEvent');
+    document.getElementById('addTabs').style.display = 'none';
+    if (editingType === 'macro') populateMacroForm(state.macroBlocks.find(b => b.id === editingId));
+    else populateMicroForm(state.microEvents.find(e => e.id === editingId));
+  } else {
+    title.textContent = t('addNew');
+    resetForms();
+  }
+
+  document.getElementById('addModal').classList.add('open');
+  iconsRefresh();
+}
+
+function closeAddModal() {
+  document.getElementById('addModal').classList.remove('open');
+  editingId = null; editingType = null;
+}
+
+function setAddTab(tab) {
+  addTab = tab;
+  const btns = document.querySelectorAll('#addTabs button');
+  btns[0].classList.toggle('active', tab === 'macro');
+  btns[1].classList.toggle('active', tab === 'micro');
+  document.getElementById('macroForm').style.display = tab === 'macro' ? 'block' : 'none';
+  document.getElementById('microForm').style.display = tab === 'micro' ? 'block' : 'none';
+  if (tab === 'micro') populateParentSelect();
+}
+
+function resetForms() {
+  selectedColor = COLORS[0].value;
+  selectedIcon = ICONS[0];
+  selectedDays = [...DAYS];
+  isRecurring = false;
+  recurringDaysSelected = [];
+  selectedMonths = [1,2,3,4,5,6,7,8,9,10,11,12];
+  isMultiDay = false;
+  useCustomHours = false;
+  customHoursMap = {};
+  document.getElementById('mName').value = '';
+  document.getElementById('mStart').value = '06:00';
+  document.getElementById('mEnd').value = '09:00';
+  document.getElementById('eTitle').value = '';
+  document.getElementById('eDate').value = fmtDate(selectedDate);
+  const sd = document.getElementById('eStartDate');
+  const ed = document.getElementById('eEndDate');
+  if (sd) sd.value = fmtDate(selectedDate);
+  if (ed) { const nx = new Date(selectedDate); nx.setDate(nx.getDate()+2); ed.value = fmtDate(nx); }
+  document.getElementById('eStart').value = '09:00';
+  document.getElementById('eEnd').value = '10:00';
+  document.getElementById('eNotes').value = '';
+  document.getElementById('eReminder').value = '';
+  renderColorPicker(); renderIconPicker(); renderDayChips(); renderRecurDayChips(); renderMonthChips();
+}
+
+function populateMacroForm(b) {
+  selectedColor = b.color; selectedIcon = b.icon; selectedDays = [...b.days];
+  document.getElementById('mName').value = b.name;
+  document.getElementById('mStart').value = String(b.startHour).padStart(2,'0') + ':00';
+  document.getElementById('mEnd').value = String(b.endHour).padStart(2,'0') + ':00';
+  // Populate custom hours
+  useCustomHours = !!(b.dayOverrides && Object.keys(b.dayOverrides).length);
+  customHoursMap = {};
+  if (useCustomHours) {
+    const defS = String(b.startHour).padStart(2,'0') + ':00';
+    const defE = String(b.endHour).padStart(2,'0') + ':00';
+    b.days.forEach(d => {
+      const ov = b.dayOverrides[d];
+      customHoursMap[d] = ov
+        ? { start: String(ov.startHour).padStart(2,'0') + ':00', end: String(ov.endHour).padStart(2,'0') + ':00' }
+        : { start: defS, end: defE };
+    });
+    const tog = document.getElementById('customHoursToggle');
+    if (tog) tog.classList.add('on');
+    const defWrap = document.getElementById('mDefaultTimeWrap');
+    const custWrap = document.getElementById('mCustomHoursWrap');
+    if (defWrap) defWrap.style.display = 'none';
+    if (custWrap) custWrap.style.display = 'block';
+    renderDayHoursList();
+  }
+  renderColorPicker(); renderIconPicker(); renderDayChips();
+}
+
+function populateMicroForm(e) {
+  populateParentSelect();
+  document.getElementById('eParent').value = e.macroBlockId;
+  document.getElementById('eTitle').value = e.title;
+  document.getElementById('eStart').value = e.startTime;
+  document.getElementById('eEnd').value = e.endTime;
+  document.getElementById('eNotes').value = e.notes || '';
+  document.getElementById('eReminder').value = e.reminder || '';
+  isRecurring = !!e.recurring;
+  isMultiDay = !!e.multiDay;
+  selectedMonths = (e.months && e.months.length) ? [...e.months] : [1,2,3,4,5,6,7,8,9,10,11,12];
+
+  const dateW = document.getElementById('eDateWrap');
+  const daysW = document.getElementById('eRecurDaysWrap');
+  const monthsW = document.getElementById('eMonthsWrap');
+  const mdW = document.getElementById('eMultiDayWrap');
+
+  if (isMultiDay) {
+    document.getElementById('multiDayToggle').classList.add('on');
+    document.getElementById('eStartDate').value = e.startDate || '';
+    document.getElementById('eEndDate').value = e.endDate || '';
+    if (dateW) dateW.style.display = 'none';
+    if (mdW) mdW.style.display = 'block';
+    if (daysW) daysW.style.display = 'none';
+    if (monthsW) monthsW.style.display = 'none';
+  } else if (isRecurring) {
+    recurringDaysSelected = e.days ? [...e.days] : [];
+    document.getElementById('recurToggle').classList.add('on');
+    if (dateW) dateW.style.display = 'none';
+    if (mdW) mdW.style.display = 'none';
+    if (daysW) daysW.style.display = 'block';
+    if (monthsW) monthsW.style.display = 'block';
+    renderRecurDayChips();
+    renderMonthChips();
+  } else {
+    recurringDaysSelected = [];
+    document.getElementById('eDate').value = e.date;
+    if (dateW) dateW.style.display = 'block';
+    if (mdW) mdW.style.display = 'none';
+    if (daysW) daysW.style.display = 'none';
+    if (monthsW) monthsW.style.display = 'none';
+  }
+}
+
+function renderColorPicker() {
+  document.getElementById('mColorPicker').innerHTML = COLORS.map(c =>
+    `<div class="color-dot${c.value===selectedColor?' selected':''}" style="background:${c.value}" onclick="pickColor('${c.value}')"></div>`
+  ).join('');
+}
+function pickColor(c) { selectedColor = c; renderColorPicker(); }
+
+function renderIconPicker() {
+  document.getElementById('mIconPicker').innerHTML = ICONS.map(ic =>
+    `<div class="icon-opt${ic===selectedIcon?' selected':''}" onclick="pickIcon('${ic}')"><i data-lucide="${ic}"></i></div>`
+  ).join('');
+  iconsRefresh();
+}
+function pickIcon(ic) { selectedIcon = ic; renderIconPicker(); }
+
+function renderDayChips() {
+  const dayL = t('dayLabels');
+  document.getElementById('mDays').innerHTML = DAYS.map((d, i) =>
+    `<button class="day-chip${selectedDays.includes(d)?' selected':''}" onclick="toggleDay('${d}')">${dayL[i]}</button>`
+  ).join('');
+}
+function toggleDay(d) {
+  if (selectedDays.includes(d)) {
+    selectedDays = selectedDays.filter(x => x !== d);
+    delete customHoursMap[d];
+  } else {
+    selectedDays.push(d);
+    if (useCustomHours) {
+      const defStart = document.getElementById('mStart')?.value || '06:00';
+      const defEnd = document.getElementById('mEnd')?.value || '09:00';
+      customHoursMap[d] = { start: defStart, end: defEnd };
+    }
+  }
+  renderDayChips();
+  if (useCustomHours) renderDayHoursList();
+}
+
+function toggleRecurring() {
+  isRecurring = !isRecurring;
+  const tog = document.getElementById('recurToggle');
+  if (tog) tog.classList.toggle('on', isRecurring);
+  // Mutually exclusive with multi-day
+  if (isRecurring && isMultiDay) {
+    isMultiDay = false;
+    const mt = document.getElementById('multiDayToggle');
+    if (mt) mt.classList.remove('on');
+    const mdW = document.getElementById('eMultiDayWrap');
+    if (mdW) mdW.style.display = 'none';
+  }
+  const dateW = document.getElementById('eDateWrap');
+  const daysW = document.getElementById('eRecurDaysWrap');
+  const monthsW = document.getElementById('eMonthsWrap');
+  if (dateW) dateW.style.display = isRecurring || isMultiDay ? 'none' : 'block';
+  if (daysW) daysW.style.display = isRecurring ? 'block' : 'none';
+  if (monthsW) monthsW.style.display = isRecurring ? 'block' : 'none';
+  if (isRecurring && !recurringDaysSelected.length) {
+    const parentId = document.getElementById('eParent')?.value;
+    const macro = getMacro(parentId);
+    recurringDaysSelected = macro ? [...macro.days] : [...DAYS];
+  }
+  renderRecurDayChips();
+  renderMonthChips();
+}
+
+function renderRecurDayChips() {
+  const el = document.getElementById('eRecurDays');
+  if (!el) return;
+  const dayL = t('dayLabels');
+  el.innerHTML = DAYS.map((d, i) =>
+    `<button class="day-chip${recurringDaysSelected.includes(d)?' selected':''}" onclick="toggleRecurDay('${d}')">${dayL[i]}</button>`
+  ).join('');
+}
+
+function toggleRecurDay(d) {
+  if (recurringDaysSelected.includes(d)) recurringDaysSelected = recurringDaysSelected.filter(x => x !== d);
+  else recurringDaysSelected.push(d);
+  renderRecurDayChips();
+}
+
+function toggleMultiDay() {
+  isMultiDay = !isMultiDay;
+  const tog = document.getElementById('multiDayToggle');
+  if (tog) tog.classList.toggle('on', isMultiDay);
+  // Multi-day and recurring are mutually exclusive
+  if (isMultiDay && isRecurring) {
+    isRecurring = false;
+    const rt = document.getElementById('recurToggle');
+    if (rt) rt.classList.remove('on');
+    const rdw = document.getElementById('eRecurDaysWrap');
+    const mw = document.getElementById('eMonthsWrap');
+    if (rdw) rdw.style.display = 'none';
+    if (mw) mw.style.display = 'none';
+  }
+  const dateW = document.getElementById('eDateWrap');
+  const mdW = document.getElementById('eMultiDayWrap');
+  if (dateW) dateW.style.display = isMultiDay || isRecurring ? 'none' : 'block';
+  if (mdW) mdW.style.display = isMultiDay ? 'block' : 'none';
+  if (isMultiDay) {
+    const today = fmtDate(selectedDate);
+    const sd = document.getElementById('eStartDate');
+    const ed = document.getElementById('eEndDate');
+    if (sd && !sd.value) sd.value = today;
+    if (ed && !ed.value) { const nx = new Date(selectedDate); nx.setDate(nx.getDate()+2); ed.value = fmtDate(nx); }
+  }
+}
+
+function renderMonthChips() {
+  const el = document.getElementById('eMonthChips');
+  if (!el) return;
+  const mL = t('monthLabels');
+  el.innerHTML = mL.map((m, i) =>
+    `<button class="month-chip${selectedMonths.includes(i+1)?' selected':''}" onclick="toggleMonth(${i+1})">${m}</button>`
+  ).join('');
+}
+
+function toggleMonth(m) {
+  if (selectedMonths.includes(m)) selectedMonths = selectedMonths.filter(x => x !== m);
+  else selectedMonths.push(m);
+  renderMonthChips();
+}
+
+function toggleCustomHours() {
+  useCustomHours = !useCustomHours;
+  const tog = document.getElementById('customHoursToggle');
+  if (tog) tog.classList.toggle('on', useCustomHours);
+  const defWrap = document.getElementById('mDefaultTimeWrap');
+  const custWrap = document.getElementById('mCustomHoursWrap');
+  if (defWrap) defWrap.style.display = useCustomHours ? 'none' : 'block';
+  if (custWrap) custWrap.style.display = useCustomHours ? 'block' : 'none';
+  if (useCustomHours) {
+    const defStart = document.getElementById('mStart')?.value || '06:00';
+    const defEnd = document.getElementById('mEnd')?.value || '09:00';
+    selectedDays.forEach(d => {
+      if (!customHoursMap[d]) customHoursMap[d] = { start: defStart, end: defEnd };
+    });
+  }
+  renderDayHoursList();
+}
+
+function renderDayHoursList() {
+  const el = document.getElementById('mDayHoursList');
+  if (!el) return;
+  const dayL = t('dayLabelsShort');
+  const defStart = document.getElementById('mStart')?.value || '06:00';
+  const defEnd = document.getElementById('mEnd')?.value || '09:00';
+  const sorted = [...selectedDays].sort((a,b) => DAYS.indexOf(a) - DAYS.indexOf(b));
+  el.innerHTML = sorted.map(d => {
+    const idx = DAYS.indexOf(d);
+    const h = customHoursMap[d] || { start: defStart, end: defEnd };
+    return `<div class="day-hour-row">
+      <span class="day-hour-label">${dayL[idx]}</span>
+      <input type="time" value="${h.start}" onchange="setCustomHour('${d}','start',this.value)">
+      <span class="day-hour-sep">–</span>
+      <input type="time" value="${h.end}" onchange="setCustomHour('${d}','end',this.value)">
+    </div>`;
+  }).join('');
+}
+
+function setCustomHour(day, field, val) {
+  if (!customHoursMap[day]) customHoursMap[day] = { start: '06:00', end: '09:00' };
+  customHoursMap[day][field] = val;
+}
+
+function populateParentSelect() {
+  const sel = document.getElementById('eParent');
+  sel.innerHTML = state.macroBlocks.length
+    ? state.macroBlocks.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('')
+    : `<option value="">${t('noBlocksYet')}</option>`;
+}
+
+// ─── Save ───
+function saveMacro() {
+  const name = document.getElementById('mName').value.trim();
+  if (!name) { toast(t('enterName'), 'alert-circle'); return; }
+  if (!selectedDays.length) { toast(t('selectDay'), 'alert-circle'); return; }
+  const startH = parseInt(document.getElementById('mStart').value.split(':')[0]);
+  let endHour = parseInt(document.getElementById('mEnd').value.split(':')[0]);
+  if (document.getElementById('mEnd').value.split(':')[1] !== '00') endHour++;
+
+  // Validate times
+  if (!useCustomHours && endHour <= startH) { toast(t('endAfterStart'), 'alert-circle'); return; }
+  if (useCustomHours) {
+    for (const d of selectedDays) {
+      const h = customHoursMap[d];
+      if (!h) continue;
+      const s = parseInt(h.start.split(':')[0]);
+      let e = parseInt(h.end.split(':')[0]);
+      if (h.end.split(':')[1] !== '00') e++;
+      if (e <= s) { toast(t('endAfterStart'), 'alert-circle'); return; }
+    }
+  }
+
+  // Check block overlap on shared days
+  for (const d of selectedDays) {
+    const newS = useCustomHours && customHoursMap[d] ? parseInt(customHoursMap[d].start.split(':')[0]) : startH;
+    let newE = useCustomHours && customHoursMap[d] ? parseInt(customHoursMap[d].end.split(':')[0]) : endHour;
+    if (useCustomHours && customHoursMap[d] && customHoursMap[d].end.split(':')[1] !== '00') newE++;
+    for (const ob of state.macroBlocks) {
+      if (editingId && ob.id === editingId) continue;
+      if (!ob.days.includes(d)) continue;
+      const obH = getMacroHours(ob, d);
+      if (newS < obH.endHour && newE > obH.startHour) {
+        toast(t('blockOverlap'), 'alert-circle'); return;
+      }
+    }
+  }
+
+  // Build dayOverrides
+  let dayOverrides = null;
+  if (useCustomHours) {
+    dayOverrides = {};
+    selectedDays.forEach(d => {
+      const h = customHoursMap[d];
+      if (h) {
+        let eH = parseInt(h.end.split(':')[0]);
+        if (h.end.split(':')[1] !== '00') eH++;
+        dayOverrides[d] = { startHour: parseInt(h.start.split(':')[0]), endHour: eH };
+      }
+    });
+  }
+
+  const blockData = { name, color: selectedColor, icon: selectedIcon, startHour: startH, endHour: endHour, days: [...selectedDays], dayOverrides: dayOverrides };
+
+  if (editingId) {
+    const idx = state.macroBlocks.findIndex(b => b.id === editingId);
+    if (idx >= 0) Object.assign(state.macroBlocks[idx], blockData);
+  } else {
+    state.macroBlocks.push({ id: uid(), ...blockData });
+  }
+  save(); closeAddModal(); render();
+  toast(editingId ? t('blockUpdated') : t('blockCreated'), 'check-circle');
+}
+
+function datesShareDay(evA, evB) {
+  // Returns true if the two events could appear on the same calendar day
+  const getDateSet = (e) => {
+    if (e.recurring && e.days) return { type:'recurring', days: e.days };
+    if (e.multiDay && e.startDate && e.endDate) return { type:'multi', start: e.startDate, end: e.endDate };
+    if (e.date) return { type:'single', date: e.date };
+    return null;
+  };
+  const a = getDateSet(evA), b = getDateSet(evB);
+  if (!a || !b) return false;
+  if (a.type==='recurring' && b.type==='recurring') return a.days.some(d => b.days.includes(d));
+  if (a.type==='recurring' && b.type==='single') return a.days.includes(dayKey(parseDate(b.date)));
+  if (a.type==='single' && b.type==='recurring') return b.days.includes(dayKey(parseDate(a.date)));
+  if (a.type==='single' && b.type==='single') return a.date === b.date;
+  if (a.type==='multi' && b.type==='single') return b.date >= a.start && b.date <= a.end;
+  if (a.type==='single' && b.type==='multi') return a.date >= b.start && a.date <= b.end;
+  if (a.type==='multi' && b.type==='multi') return a.start <= b.end && a.end >= b.start;
+  if (a.type==='recurring' && b.type==='multi') {
+    let d = new Date(parseDate(b.start)); const end = parseDate(b.end);
+    while (d <= end) { if (a.days.includes(dayKey(d))) return true; d.setDate(d.getDate()+1); }
+    return false;
+  }
+  if (a.type==='multi' && b.type==='recurring') return datesShareDay(evB, evA);
+  return false;
+}
+
+function findConflictingEvent(eventData) {
+  const newS = timeToMin(eventData.startTime), newE = timeToMin(eventData.endTime);
+  return state.microEvents.find(ex => {
+    if (editingId && ex.id === editingId) return false;
+    const exS = timeToMin(ex.startTime), exE = timeToMin(ex.endTime);
+    if (newS >= exE || newE <= exS) return false;
+    return datesShareDay(eventData, ex);
+  });
+}
+
+let pendingEventData = null;
+let conflictEventId = null;
+
+function saveMicro() {
+  const parent = document.getElementById('eParent').value;
+  const title = document.getElementById('eTitle').value.trim();
+  const date = document.getElementById('eDate').value;
+  const start = document.getElementById('eStart').value;
+  const end = document.getElementById('eEnd').value;
+  const notes = document.getElementById('eNotes').value.trim();
+  const reminder = document.getElementById('eReminder').value;
+
+  const startDateVal = document.getElementById('eStartDate')?.value || '';
+  const endDateVal = document.getElementById('eEndDate')?.value || '';
+
+  if (!parent) { toast(t('createBlockFirst'), 'alert-circle'); return; }
+  if (!title) { toast(t('enterTitle'), 'alert-circle'); return; }
+  if (!isRecurring && !isMultiDay && !date) { toast(t('selectDate'), 'alert-circle'); return; }
+  if (isMultiDay && (!startDateVal || !endDateVal || endDateVal < startDateVal)) { toast(t('selectDate'), 'alert-circle'); return; }
+  if (isRecurring && !recurringDaysSelected.length) { toast(t('selectDay'), 'alert-circle'); return; }
+  if (timeToMin(end) <= timeToMin(start)) { toast(t('endAfterStart'), 'alert-circle'); return; }
+
+  const eventData = {
+    macroBlockId: parent, title, startTime: start, endTime: end, notes, reminder,
+    recurring: isRecurring,
+    multiDay: isMultiDay,
+    days: isRecurring ? [...recurringDaysSelected] : [],
+    months: isRecurring ? [...selectedMonths] : [],
+    date: (!isRecurring && !isMultiDay) ? date : '',
+    startDate: isMultiDay ? startDateVal : '',
+    endDate: isMultiDay ? endDateVal : ''
+  };
+
+  // If editing, just save directly
+  if (editingId) {
+    const idx = state.microEvents.findIndex(e => e.id === editingId);
+    if (idx >= 0) Object.assign(state.microEvents[idx], eventData);
+    save(); closeAddModal(); render();
+    toast(t('eventUpdated'), 'check-circle');
+    return;
+  }
+
+  // Check for conflicts
+  const conflict = findConflictingEvent(eventData);
+  if (conflict) {
+    pendingEventData = eventData;
+    conflictEventId = conflict.id;
+    showConflictModal(conflict);
+    return;
+  }
+
+  // No conflict — save normally
+  state.microEvents.push({ id: uid(), ...eventData });
+  save(); closeAddModal(); render();
+  toast(isRecurring ? t('eventsGenerated') : t('eventCreated'), 'check-circle');
+}
+
+function showConflictModal(existing) {
+  const overlay = document.getElementById('conflictOverlay');
+  document.querySelector('#conflictTitle span').textContent = t('eventConflict');
+  document.getElementById('conflictMsg').textContent = t('eventConflictMsg');
+  document.getElementById('conflictExisting').innerHTML =
+    `<div class="ce-title">${esc(existing.title)}</div>
+     <div class="ce-time">${fmtTime12(existing.startTime)} – ${fmtTime12(existing.endTime)}</div>`;
+  document.querySelector('#conflictOverwrite span').textContent = t('overwrite');
+  document.querySelector('#conflictKeepBoth span').textContent = t('keepBoth');
+  document.querySelector('#conflictGoBack span').textContent = t('goBack');
+
+  document.getElementById('conflictOverwrite').onclick = () => { resolveConflict('overwrite'); };
+  document.getElementById('conflictKeepBoth').onclick = () => { resolveConflict('keepboth'); };
+  document.getElementById('conflictGoBack').onclick = () => { resolveConflict('goback'); };
+
+  overlay.classList.add('open');
+  iconsRefresh();
+}
+
+function resolveConflict(action) {
+  document.getElementById('conflictOverlay').classList.remove('open');
+  if (action === 'goback') { pendingEventData = null; conflictEventId = null; return; }
+  if (action === 'overwrite') {
+    const existing = state.microEvents.find(e => e.id === conflictEventId);
+    if (existing && existing.recurring && existing.days && existing.days.length) {
+      if (pendingEventData.recurring && pendingEventData.days) {
+        // New is also recurring — remove overlapping days permanently
+        const daysToRemove = pendingEventData.days.filter(d => existing.days.includes(d));
+        existing.days = existing.days.filter(d => !daysToRemove.includes(d));
+        if (existing.days.length === 0) {
+          state.microEvents = state.microEvents.filter(e => e.id !== conflictEventId);
+        }
+      } else if (pendingEventData.date) {
+        // New is single-date — only exclude that specific date, keep the day in the pattern
+        if (!existing.excludeDates) existing.excludeDates = [];
+        existing.excludeDates.push(pendingEventData.date);
+        // Tag the new event so we can restore if deleted
+        pendingEventData.replacedEventId = conflictEventId;
+        pendingEventData.replacedDate = pendingEventData.date;
+      }
+    } else {
+      // Existing is not recurring — just delete it
+      state.microEvents = state.microEvents.filter(e => e.id !== conflictEventId);
+    }
+  }
+  state.microEvents.push({ id: uid(), ...pendingEventData });
+  pendingEventData = null; conflictEventId = null;
+  save(); closeAddModal(); render();
+  toast(t('eventCreated'), 'check-circle');
+}
+
+// ─── Detail Modal ───
+function showDetail(id) {
+  const ev = state.microEvents.find(e => e.id === id);
+  if (!ev) return;
+  const macro = getMacro(ev.macroBlockId);
+  const color = macro ? macro.color : '#5BA4FC';
+  const duration = timeToMin(ev.endTime) - timeToMin(ev.startTime);
+  const durStr = duration >= 60 ? Math.floor(duration/60) + t('durH') + ' ' + (duration%60 ? duration%60 + t('durMin') : '') : duration + ' ' + t('durMin');
+
+  let html = `<div class="detail-color-bar" style="background:${color}"></div>`;
+  html += `<div class="detail-title">${esc(ev.title)}</div>`;
+  html += `<div class="detail-time"><i data-lucide="clock"></i>${fmtTime12(ev.startTime)} – ${fmtTime12(ev.endTime)} · ${durStr}</div>`;
+  if (macro) html += `<div style="font-size:13px;color:var(--text3);margin-bottom:12px;display:flex;align-items:center;gap:5px"><i data-lucide="${macro.icon}" style="width:14px;height:14px"></i>${esc(macro.name)}</div>`;
+  if (ev.notes) html += `<div class="detail-notes">${esc(ev.notes)}</div>`;
+  if (ev.multiDay && ev.startDate && ev.endDate) {
+    const loc = t('locale');
+    const sd = parseDate(ev.startDate).toLocaleDateString(loc, {month:'short',day:'numeric'});
+    const ed = parseDate(ev.endDate).toLocaleDateString(loc, {month:'short',day:'numeric'});
+    html += `<div style="font-size:13px;color:var(--amber);margin-bottom:12px;display:flex;align-items:center;gap:6px"><i data-lucide="calendar-range" style="width:14px;height:14px"></i>${t('multiDay')}: ${sd} – ${ed}</div>`;
+  }
+  if (ev.recurring && ev.days && ev.days.length) {
+    const dayL = t('dayLabels');
+    const daysStr = ev.days.map(d => dayL[DAYS.indexOf(d)]).join('  ');
+    html += `<div style="font-size:13px;color:var(--sky);margin-bottom:12px;display:flex;align-items:center;gap:6px"><i data-lucide="repeat" style="width:14px;height:14px"></i>${t('editRecurring')}: ${daysStr}</div>`;
+    if (ev.months && ev.months.length && ev.months.length < 12) {
+      const mL = t('monthLabels');
+      const moStr = ev.months.sort((a,b)=>a-b).map(m => mL[m-1]).join(', ');
+      html += `<div style="font-size:13px;color:var(--text2);margin-bottom:12px;display:flex;align-items:center;gap:6px"><i data-lucide="calendar" style="width:14px;height:14px"></i>${t('months')}: ${moStr}</div>`;
+    }
+  }
+  if (ev.reminder) html += `<div style="font-size:13px;color:var(--text2);margin-bottom:16px;display:flex;align-items:center;gap:6px"><i data-lucide="bell" style="width:14px;height:14px"></i>${t('reminderLabel')} ${ev.reminder} ${t('minBefore')}</div>`;
+  html += `<div class="detail-actions">
+    <button class="btn-edit" onclick="editEvent('${ev.id}')"><i data-lucide="pencil" style="width:16px;height:16px"></i>${t('edit')}</button>
+    <button class="btn-delete" onclick="deleteEvent('${ev.id}')"><i data-lucide="trash-2" style="width:16px;height:16px"></i>${t('delete')}</button>
+  </div>`;
+
+  document.getElementById('detailModalTitle').textContent = t('eventDetails');
+  document.getElementById('detailBody').innerHTML = html;
+  document.getElementById('detailModal').classList.add('open');
+  iconsRefresh();
+}
+
+function closeDetailModal() { document.getElementById('detailModal').classList.remove('open'); }
+
+function fmtHour(h) { return (h % 12 || 12) + ':00 ' + (h < 12 ? t('am') : t('pm')); }
+
+function showBlockDetail(id) {
+  const b = state.macroBlocks.find(x => x.id === id);
+  if (!b) return;
+  const dayL = t('dayLabels');
+  const dayLS = t('dayLabelsShort');
+  const hasOverrides = b.dayOverrides && Object.keys(b.dayOverrides).length;
+
+  let html = `<div class="detail-color-bar" style="background:${b.color}"></div>`;
+  html += `<div class="detail-title" style="display:flex;align-items:center;gap:8px"><i data-lucide="${b.icon}" style="width:22px;height:22px"></i>${esc(b.name)}</div>`;
+
+  if (hasOverrides) {
+    html += `<div style="font-size:13px;color:var(--text2);margin:12px 0 8px;display:flex;align-items:center;gap:6px"><i data-lucide="clock" style="width:14px;height:14px"></i>${t('scheduleByDay')}</div>`;
+    html += '<div style="display:flex;flex-direction:column;gap:4px;margin-bottom:16px">';
+    [...b.days].sort((a,c) => DAYS.indexOf(a) - DAYS.indexOf(c)).forEach(d => {
+      const hrs = getMacroHours(b, d);
+      const idx = DAYS.indexOf(d);
+      html += `<div style="display:flex;align-items:center;gap:10px;padding:6px 10px;background:var(--surface2);border-radius:8px">
+        <span style="font-size:12px;font-weight:600;color:var(--text2);width:32px">${dayLS[idx]}</span>
+        <span style="font-size:13px;color:var(--text)">${fmtHour(hrs.startHour)} – ${fmtHour(hrs.endHour)}</span>
+      </div>`;
+    });
+    html += '</div>';
+  } else {
+    html += `<div class="detail-time"><i data-lucide="clock"></i>${t('blockTime')}: ${fmtHour(b.startHour)} – ${fmtHour(b.endHour)}</div>`;
+    const activeDaysStr = b.days.map(d => dayL[DAYS.indexOf(d)]).join('  ');
+    html += `<div style="font-size:13px;color:var(--text2);margin-bottom:16px;display:flex;align-items:center;gap:6px"><i data-lucide="calendar-days" style="width:14px;height:14px"></i>${t('activeDays')}: ${activeDaysStr}</div>`;
+  }
+
+  const linked = state.microEvents.filter(e => e.macroBlockId === id);
+  if (linked.length) html += `<div style="font-size:13px;color:var(--text3);margin-bottom:16px">${linked.length} ${linked.length === 1 ? (lang==='es'?'evento':'event') : (lang==='es'?'eventos':'events')}</div>`;
+  html += `<div class="detail-actions">
+    <button class="btn-edit" onclick="editBlock('${b.id}')"><i data-lucide="pencil" style="width:16px;height:16px"></i>${t('edit')}</button>
+    <button class="btn-delete" onclick="deleteBlock('${b.id}')"><i data-lucide="trash-2" style="width:16px;height:16px"></i>${t('delete')}</button>
+  </div>`;
+
+  document.getElementById('detailModalTitle').textContent = t('blockDetails');
+  document.getElementById('detailBody').innerHTML = html;
+  document.getElementById('detailModal').classList.add('open');
+  iconsRefresh();
+}
+
+function editBlock(id) {
+  closeDetailModal();
+  setTimeout(() => openAddModal('macro', id), 200);
+}
+
+function deleteBlock(id) {
+  closeDetailModal();
+  showConfirm(t('deleteBlock'), t('blockDeleteMsg'), () => {
+    state.microEvents = state.microEvents.filter(e => e.macroBlockId !== id);
+    state.macroBlocks = state.macroBlocks.filter(b => b.id !== id);
+    save(); render(); toast(t('deleted'), 'trash-2');
+  });
+}
+
+function editEvent(id) {
+  closeDetailModal();
+  setTimeout(() => openAddModal('micro', id), 200);
+}
+
+function deleteEvent(id) {
+  closeDetailModal();
+  showConfirm(t('deleteEvent'), t('eventDeleteMsg'), () => {
+    const ev = state.microEvents.find(e => e.id === id);
+    // Restore recurring event if this was a replacement
+    if (ev && ev.replacedEventId && ev.replacedDate) {
+      const orig = state.microEvents.find(e => e.id === ev.replacedEventId);
+      if (orig && orig.excludeDates) {
+        orig.excludeDates = orig.excludeDates.filter(d => d !== ev.replacedDate);
+        toast(t('eventRestored'), 'check-circle');
+      }
+    }
+    state.microEvents = state.microEvents.filter(e => e.id !== id);
+    save(); render(); toast(t('eventDeleted'), 'trash-2');
+  });
+}
+
+// ─── Long Press / Context Menu ───
+function setupLongPress(container) {
+  let timer = null;
+  const start = (e) => {
+    const card = e.target.closest('[data-type]');
+    if (!card) return;
+    timer = setTimeout(() => {
+      if (navigator.vibrate) navigator.vibrate(30);
+      showContextMenu(e, card.dataset.type, card.dataset.id);
+    }, 600);
+  };
+  const cancel = () => clearTimeout(timer);
+  container.addEventListener('touchstart', start, { passive: true });
+  container.addEventListener('touchend', cancel);
+  container.addEventListener('touchmove', cancel);
+  container.addEventListener('contextmenu', (e) => {
+    const card = e.target.closest('[data-type]');
+    if (card) { e.preventDefault(); showContextMenu(e, card.dataset.type, card.dataset.id); }
+  });
+}
+
+function showContextMenu(e, type, id) {
+  const menu = document.getElementById('contextMenu');
+  let x, y;
+  if (e.touches) { x = e.touches[0].clientX; y = e.touches[0].clientY; }
+  else { x = e.clientX; y = e.clientY; }
+
+  document.getElementById('ctxEditLabel').textContent = t('edit');
+  document.getElementById('ctxDeleteLabel').textContent = t('delete');
+
+  menu.style.left = Math.min(x, window.innerWidth - 180) + 'px';
+  menu.style.top = Math.min(y, window.innerHeight - 100) + 'px';
+  menu.classList.add('open');
+
+  document.getElementById('ctxEdit').onclick = () => { closeContextMenu(); setTimeout(() => openAddModal(type, id), 100); };
+  document.getElementById('ctxDelete').onclick = () => {
+    closeContextMenu();
+    showConfirm(type === 'macro' ? t('deleteBlock') : t('deleteEvent'),
+      type === 'macro' ? t('blockDeleteMsg') : t('eventDeleteMsg'),
+      () => {
+        if (type === 'macro') {
+          state.microEvents = state.microEvents.filter(e => e.macroBlockId !== id);
+          state.macroBlocks = state.macroBlocks.filter(b => b.id !== id);
+        } else { state.microEvents = state.microEvents.filter(e => e.id !== id); }
+        save(); render(); toast(t('deleted'), 'trash-2');
+      });
+  };
+  setTimeout(() => {
+    document.addEventListener('click', closeContextMenu, { once: true });
+    document.addEventListener('touchstart', closeContextMenu, { once: true });
+  }, 50);
+}
+
+function closeContextMenu() { document.getElementById('contextMenu').classList.remove('open'); }
+
+// ─── Confirm ───
+function showConfirm(title, msg, onConfirm) {
+  document.getElementById('confirmTitle').textContent = title;
+  document.getElementById('confirmMsg').textContent = msg;
+  document.getElementById('confirmCancel').textContent = t('cancel');
+  document.getElementById('confirmAction').textContent = t('delete');
+  document.getElementById('confirmAction').onclick = () => { closeConfirm(); onConfirm(); };
+  document.getElementById('confirmOverlay').classList.add('open');
+}
+function closeConfirm() { document.getElementById('confirmOverlay').classList.remove('open'); }
+function confirmClearAll() {
+  showConfirm(t('clearAllTitle'), t('clearAllMsg'), () => {
+    state = { macroBlocks: [], microEvents: [] };
+    save(); render(); toast(t('allCleared'), 'check-circle');
+  });
+}
+
+// ─── Toast ───
+function toast(msg, icon) {
+  const container = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = `<i data-lucide="${icon || 'info'}"></i><span>${esc(msg)}</span>`;
+  container.appendChild(el);
+  iconsRefresh();
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, 3000);
+}
+
+// ─── Notifications ───
+function toggleNotifications() {
+  if (!notificationsEnabled) {
+    if ('Notification' in window) {
+      Notification.requestPermission().then(p => {
+        notificationsEnabled = p === 'granted';
+        renderSettings(); iconsRefresh();
+        if (!notificationsEnabled) toast(t('notifBlocked'), 'bell-off');
+      });
+    } else { notificationsEnabled = true; renderSettings(); iconsRefresh(); }
+  } else { notificationsEnabled = false; renderSettings(); iconsRefresh(); }
+}
+
+function checkReminders() {
+  if (!notificationsEnabled) return;
+  const now = new Date(), today = fmtDate(now), nowMin = now.getHours()*60+now.getMinutes();
+  state.microEvents.forEach(ev => {
+    if (!ev.reminder || ev.date !== today) return;
+    const evMin = timeToMin(ev.startTime), remMin = evMin - parseInt(ev.reminder);
+    const key = ev.id + '-' + today;
+    if (nowMin >= remMin && nowMin < evMin && !firedReminders.has(key)) {
+      firedReminders.add(key);
+      const diff = evMin - nowMin;
+      const msg = `${ev.title} ${t('startsIn')} ${diff} min`;
+      if ('Notification' in window && Notification.permission === 'granted') new Notification(t('scheduleReminder'), { body: msg });
+      toast(msg, 'bell');
+    }
+  });
+}
+
+// ─── Now Line ───
+function updateNowLine() {
+  const line = document.getElementById('nowLine');
+  if (!line) return;
+  const now = new Date();
+  line.style.top = ((now.getHours()*60+now.getMinutes())/60 - HOUR_START) * PX_PER_HOUR + 'px';
+}
+
+// ─── Render ───
+function render() {
+  if (currentView === 'daily') renderDaily();
+  else if (currentView === 'weekly') renderWeekly();
+  else renderSettings();
+  renderHeader(); iconsRefresh();
+}
+
+function renderAll() {
+  renderBottomNav(); render(); iconsRefresh();
+}
+
+// ─── Overlay clicks ───
+document.getElementById('addModal').addEventListener('click', function(e) { if (e.target === this) closeAddModal(); });
+document.getElementById('detailModal').addEventListener('click', function(e) { if (e.target === this) closeDetailModal(); });
+document.getElementById('confirmOverlay').addEventListener('click', function(e) { if (e.target === this) closeConfirm(); });
+document.getElementById('conflictOverlay').addEventListener('click', function(e) { if (e.target === this) resolveConflict('goback'); });
+
+// ─── Init ───
+load();
+renderAll();
+setInterval(() => { updateNowLine(); checkReminders(); }, 30000);
+checkReminders();
+
+// ─── PWA Service Worker ───
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
